@@ -1,0 +1,213 @@
+<p-toast />
+
+<div class="dashboard-container">
+  <!-- Header -->
+  <div class="dashboard-header">
+    <h1><i class="pi pi-box"></i> Inventario Dashboard</h1>
+    <p>Gestión de productos, movimientos y alertas de stock</p>
+  </div>
+
+  <!-- Alertas Section -->
+  @if (alertas().length > 0) {
+    <div class="alertas-section">
+      <div class="section-title">
+        <i class="pi pi-exclamation-triangle"></i>
+        Alertas Activas ({{ alertas().length }})
+      </div>
+      <div class="alertas-grid">
+        @for (alerta of alertas(); track alerta.id) {
+          <div class="alerta-card">
+            <div class="alerta-icon">
+              <i class="pi pi-exclamation-triangle"></i>
+            </div>
+            <div class="alerta-info">
+              <strong>{{ getNombreProductoAlerta(alerta.producto_id) }}</strong>
+              <span class="alerta-detail">
+                Stock: {{ getStockInfoAlerta(alerta.producto_id).actual }}
+                / Mínimo: {{ getStockInfoAlerta(alerta.producto_id).minimo }}
+              </span>
+              <small class="alerta-date">Desde: {{ alerta.creado_en | date:'short' }}</small>
+            </div>
+            <p-tag severity="warn" value="ACTIVA" />
+          </div>
+        }
+      </div>
+    </div>
+  }
+
+  <!-- Filtros y Tabla -->
+  <div class="table-section">
+    <p-toolbar>
+      <ng-template #start>
+        <div class="filters-row">
+          <p-select
+            [options]="categorias()"
+            [ngModel]="filtroCategoria()"
+            (ngModelChange)="onCategoriaChange($event)"
+            placeholder="Todas las categorías"
+            [showClear]="true"
+            styleClass="filter-select"
+          />
+          <div class="toggle-filter">
+            <p-toggleswitch
+              [ngModel]="filtroBajoMinimo()"
+              (ngModelChange)="onBajoMinimoChange($event)"
+            />
+            <label>Solo bajo mínimo</label>
+          </div>
+        </div>
+      </ng-template>
+      <ng-template #end>
+        <p-button
+          label="Refrescar"
+          icon="pi pi-refresh"
+          severity="secondary"
+          [outlined]="true"
+          (onClick)="cargarDatos()"
+        />
+      </ng-template>
+    </p-toolbar>
+
+    @if (loading()) {
+      <div class="loading-container">
+        <p-progressSpinner strokeWidth="4" />
+      </div>
+    } @else {
+      <p-table
+        [value]="productosFiltrados()"
+        [paginator]="true"
+        [rows]="10"
+        [rowHover]="true"
+        [showGridlines]="false"
+        [stripedRows]="true"
+        dataKey="id"
+      >
+        <ng-template #header>
+          <tr>
+            <th pSortableColumn="sku">SKU <p-sortIcon field="sku" /></th>
+            <th pSortableColumn="nombre">Nombre <p-sortIcon field="nombre" /></th>
+            <th pSortableColumn="categoria">Categoría <p-sortIcon field="categoria" /></th>
+            <th pSortableColumn="precio">Precio <p-sortIcon field="precio" /></th>
+            <th pSortableColumn="stock_actual">Stock Actual <p-sortIcon field="stock_actual" /></th>
+            <th>Stock Mínimo</th>
+            <th>Estado</th>
+          </tr>
+        </ng-template>
+        <ng-template #body let-producto>
+          <tr>
+            <td><strong>{{ producto.sku }}</strong></td>
+            <td>{{ producto.nombre }}</td>
+            <td>{{ producto.categoria }}</td>
+            <td>{{ producto.precio | currency:'USD' }}</td>
+            <td>
+              <span [class]="producto.stock_actual < producto.stock_minimo ? 'stock-low' : 'stock-ok'">
+                {{ producto.stock_actual }}
+              </span>
+            </td>
+            <td>{{ producto.stock_minimo }}</td>
+            <td>
+              <p-tag
+                [value]="getStockStatus(producto).label"
+                [severity]="getStockStatus(producto).severity"
+                [icon]="getStockStatus(producto).icon"
+              />
+            </td>
+          </tr>
+        </ng-template>
+        <ng-template #emptymessage>
+          <tr>
+            <td colspan="7" class="empty-message">
+              <i class="pi pi-inbox"></i>
+              <span>No se encontraron productos</span>
+            </td>
+          </tr>
+        </ng-template>
+      </p-table>
+    }
+  </div>
+
+  <!-- Formulario de Movimiento -->
+  <div class="form-section">
+    <div class="section-title">
+      <i class="pi pi-arrow-right-arrow-left"></i>
+      Registrar Movimiento
+    </div>
+    <form [formGroup]="movimientoForm" (ngSubmit)="registrarMovimiento()" class="movimiento-form">
+      <div class="form-grid">
+        <div class="form-field">
+          <label for="producto_id">Producto</label>
+          <p-select
+            formControlName="producto_id"
+            [options]="productosSelect()"
+            placeholder="Seleccionar producto"
+            styleClass="w-full"
+            inputId="producto_id"
+          />
+          @if (movimientoForm.get('producto_id')?.touched && movimientoForm.get('producto_id')?.invalid) {
+            <small class="error-text">Producto requerido</small>
+          }
+        </div>
+
+        <div class="form-field">
+          <label for="tipo">Tipo de Movimiento</label>
+          <p-select
+            formControlName="tipo"
+            [options]="tiposMovimiento"
+            placeholder="Seleccionar tipo"
+            styleClass="w-full"
+            inputId="tipo"
+          />
+          @if (movimientoForm.get('tipo')?.touched && movimientoForm.get('tipo')?.invalid) {
+            <small class="error-text">Tipo requerido</small>
+          }
+        </div>
+
+        <div class="form-field">
+          <label for="cantidad">Cantidad</label>
+          <p-inputNumber
+            formControlName="cantidad"
+            [min]="1"
+            [showButtons]="true"
+            inputId="cantidad"
+            styleClass="w-full"
+          />
+          @if (movimientoForm.get('cantidad')?.touched && movimientoForm.get('cantidad')?.invalid) {
+            <small class="error-text">Cantidad mínima: 1</small>
+          }
+        </div>
+
+        <div class="form-field">
+          <label for="operador_id">Operador ID</label>
+          <p-inputNumber
+            formControlName="operador_id"
+            [min]="1"
+            [showButtons]="true"
+            inputId="operador_id"
+            styleClass="w-full"
+          />
+          @if (movimientoForm.get('operador_id')?.touched && movimientoForm.get('operador_id')?.invalid) {
+            <small class="error-text">Operador requerido</small>
+          }
+        </div>
+      </div>
+
+      <div class="form-actions">
+        <p-button
+          type="submit"
+          label="Registrar Movimiento"
+          icon="pi pi-check"
+          [loading]="submitting()"
+          [disabled]="movimientoForm.invalid"
+        />
+        <p-button
+          type="button"
+          label="Limpiar"
+          icon="pi pi-times"
+          severity="secondary"
+          [outlined]="true"
+          (onClick)="movimientoForm.reset({ cantidad: 1, operador_id: 1 })"
+        />
+      </div>
+    </form>
+  </div>
+</div>

@@ -15,12 +15,23 @@ import {
   MovimientoResponse,
 } from '../models/interfaces';
 
+/**
+ * Servicio Angular para consumir la API REST del módulo de inventario.
+ * Singleton a nivel de aplicación (providedIn: 'root').
+ * Todos los métodos retornan Observables tipados con ApiResponse<T>.
+ */
 @Injectable({ providedIn: 'root' })
 export class InventarioService {
   private readonly apiUrl = 'http://localhost:3000/api';
 
   constructor(private http: HttpClient) {}
 
+  /**
+   * Obtiene el listado de productos del inventario.
+   * @param categoria - Filtra por categoría (opcional).
+   * @param bajoMinimo - Si `true`, solo devuelve productos bajo stock mínimo (opcional).
+   * @returns Observable con la lista de productos.
+   */
   getProductos(categoria?: string, bajoMinimo?: boolean): Observable<ApiResponse<Producto[]>> {
     let params = new HttpParams();
     if (categoria) {
@@ -32,6 +43,12 @@ export class InventarioService {
     return this.http.get<ApiResponse<Producto[]>>(`${this.apiUrl}/productos`, { params });
   }
 
+  /**
+   * Registra un movimiento de inventario sobre un producto.
+   * @param productoId - ID del producto afectado.
+   * @param movimiento - Payload con tipo, cantidad y operador_id.
+   * @returns Observable con el movimiento registrado, producto actualizado y alerta si aplica.
+   */
   registrarMovimiento(
     productoId: number,
     movimiento: MovimientoRequest
@@ -42,6 +59,10 @@ export class InventarioService {
     );
   }
 
+  /**
+   * Obtiene las alertas de stock activas (productos bajo mínimo).
+   * @returns Observable con la lista de alertas con estado ACTIVA.
+   */
   getAlertas(): Observable<ApiResponse<AlertaStock[]>> {
     return this.http.get<ApiResponse<AlertaStock[]>>(`${this.apiUrl}/alertas`);
   }

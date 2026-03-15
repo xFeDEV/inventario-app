@@ -12,6 +12,12 @@ import { TipoMovimiento } from '../models/interfaces';
 
 const service = new InventarioService();
 
+/**
+ * GET /api/productos
+ * Lista productos del inventario con filtros opcionales por categoría y estado de stock.
+ * @query categoria - Nombre de categoría para filtrar (opcional).
+ * @query bajoMinimo - "true" para mostrar solo productos bajo stock mínimo (opcional).
+ */
 export const getProductos = (req: Request, res: Response, next: NextFunction): void => {
   try {
     const categoria = req.query.categoria as string | undefined;
@@ -34,6 +40,16 @@ export const getProductos = (req: Request, res: Response, next: NextFunction): v
   }
 };
 
+/**
+ * POST /api/productos/:id/movimiento
+ * Registra un movimiento de inventario (entrada, salida o ajuste) sobre un producto.
+ * Actualiza el stock y gestiona alertas automáticamente.
+ * @param id - ID del producto (path param).
+ * @body tipo - Tipo de movimiento: ENTRADA | SALIDA | AJUSTE.
+ * @body cantidad - Cantidad de unidades (entero positivo).
+ * @body operador_id - ID del operador que realiza la operación.
+ * @returns 201 con el movimiento registrado, producto actualizado y alerta si aplica.
+ */
 export const postMovimiento = (req: Request, res: Response, next: NextFunction): void => {
   try {
     const idParam = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
@@ -74,6 +90,11 @@ export const postMovimiento = (req: Request, res: Response, next: NextFunction):
   }
 };
 
+/**
+ * GET /api/alertas
+ * Devuelve todas las alertas de stock con estado ACTIVA.
+ * Una alerta se genera cuando stock_actual < stock_minimo de un producto.
+ */
 export const getAlertas = (_req: Request, res: Response, next: NextFunction): void => {
   try {
     const alertas = service.obtenerAlertas();

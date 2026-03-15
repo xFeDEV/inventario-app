@@ -45,6 +45,11 @@ import { StockStatusPipe, StockStatus } from '../../pipes/stock-status.pipe';
   templateUrl: './inventario-dashboard.component.html',
   styleUrl: './inventario-dashboard.component.scss',
 })
+/**
+ * Dashboard principal del módulo de inventario.
+ * Integra tabla de productos (p-table), formulario de movimientos (ReactiveFormsModule),
+ * panel de alertas activas y notificaciones toast. Usa Angular Signals para estado reactivo.
+ */
 export class InventarioDashboardComponent implements OnInit {
   productos = signal<Producto[]>([]);
   alertas = signal<AlertaStock[]>([]);
@@ -103,6 +108,7 @@ export class InventarioDashboardComponent implements OnInit {
     this.cargarDatos();
   }
 
+  /** Carga productos y alertas desde el backend. Se invoca al iniciar y tras cada movimiento. */
   cargarDatos(): void {
     this.loading.set(true);
     this.inventarioService.getProductos().subscribe({
@@ -132,6 +138,7 @@ export class InventarioDashboardComponent implements OnInit {
     });
   }
 
+  /** Delega al StockStatusPipe para obtener label, severity e icono de un producto. */
   getStockStatus(producto: Producto): StockStatus {
     return this.stockStatusPipe.transform(producto);
   }
@@ -144,6 +151,11 @@ export class InventarioDashboardComponent implements OnInit {
     this.filtroBajoMinimo.set(value);
   }
 
+  /**
+   * Valida y envía el formulario de movimiento al backend.
+   * En caso de éxito, notifica al usuario, recarga datos y gestiona alertas toast.
+   * En caso de error, muestra el mensaje de error del backend.
+   */
   registrarMovimiento(): void {
     if (this.movimientoForm.invalid) {
       this.movimientoForm.markAllAsTouched();
@@ -191,11 +203,13 @@ export class InventarioDashboardComponent implements OnInit {
       });
   }
 
+  /** Resuelve el nombre legible (SKU + nombre) de un producto a partir de su ID, para mostrar en el panel de alertas. */
   getNombreProductoAlerta(productoId: number): string {
     const producto = this.productos().find((p) => p.id === productoId);
     return producto ? `${producto.sku} - ${producto.nombre}` : `Producto #${productoId}`;
   }
 
+  /** Obtiene stock actual y mínimo de un producto para el panel de alertas. */
   getStockInfoAlerta(productoId: number): { actual: number; minimo: number } {
     const producto = this.productos().find((p) => p.id === productoId);
     return producto

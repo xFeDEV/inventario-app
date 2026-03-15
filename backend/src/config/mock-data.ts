@@ -15,6 +15,7 @@ import {
   EstadoAlerta,
 } from '../models/interfaces';
 
+/** Catálogo de productos en memoria. Simula la tabla `productos`. */
 export const productos: Producto[] = [
   {
     id: 1,
@@ -78,6 +79,7 @@ export const productos: Producto[] = [
   },
 ];
 
+/** Historial de movimientos en memoria. Simula la tabla `movimientos_inventario`. */
 export const movimientos: MovimientoInventario[] = [
   {
     id: 1,
@@ -105,6 +107,7 @@ export const movimientos: MovimientoInventario[] = [
   },
 ];
 
+/** Alertas de stock activas en memoria. Simula la tabla `alertas_stock`. */
 export const alertas: AlertaStock[] = [
   {
     id: 1,

@@ -16,7 +16,18 @@ import {
   EstadoAlerta,
 } from '../models/interfaces';
 
+/**
+ * Servicio de lógica de negocio del módulo de inventario.
+ * Gestiona productos, movimientos de stock y el ciclo de vida de alertas.
+ * Actúa como capa intermedia entre los controllers y el almacén de datos.
+ */
 export class InventarioService {
+  /**
+   * Obtiene el listado de productos, con filtros opcionales.
+   * @param categoria - Filtra por categoría (comparación case-insensitive).
+   * @param bajoMinimo - Si es `true`, solo devuelve productos con stock por debajo del mínimo.
+   * @returns Lista de productos que cumplen los criterios de filtrado.
+   */
   obtenerProductos(categoria?: string, bajoMinimo?: boolean): Producto[] {
     let resultado = [...productos];
 
@@ -33,10 +44,27 @@ export class InventarioService {
     return resultado;
   }
 
+  /**
+   * Busca un producto por su identificador único.
+   * @param id - ID del producto a buscar.
+   * @returns El producto encontrado o `undefined` si no existe.
+   */
   obtenerProductoPorId(id: number): Producto | undefined {
     return productos.find((p) => p.id === id);
   }
 
+  /**
+   * Registra un movimiento de inventario y actualiza el stock del producto.
+   * Tras la actualización, evalúa si debe crear o resolver una alerta de stock.
+   *
+   * @param productoId - ID del producto afectado.
+   * @param tipo - Tipo de movimiento: ENTRADA (suma), SALIDA (resta) o AJUSTE (reemplazo absoluto).
+   * @param cantidad - Unidades del movimiento (siempre positiva).
+   * @param operadorId - ID del operador/usuario que ejecuta la operación.
+   * @returns Objeto con el movimiento creado, el producto actualizado y, opcionalmente, la alerta afectada.
+   * @throws {status: 404} Si el producto no existe.
+   * @throws {status: 400} Si la cantidad es inválida o el stock es insuficiente para una SALIDA.
+   */
   registrarMovimiento(
     productoId: number,
     tipo: TipoMovimiento,
@@ -100,6 +128,14 @@ export class InventarioService {
   // IA-SUGERENCIA: Método privado que se ejecuta tras cada movimiento
   // IA-DECISION: Evaluar post-movimiento garantiza consistencia: cada cambio de stock
   //   se refleja inmediatamente en alertas_stock, simulando un trigger de BD.
+  /**
+   * Evalúa el estado de stock de un producto y gestiona el ciclo de vida de su alerta.
+   * - Crea una alerta ACTIVA si el stock cayó por debajo del mínimo y no existe una.
+   * - Resuelve la alerta existente si el stock se normalizó.
+   *
+   * @param producto - Producto con el stock ya actualizado tras el movimiento.
+   * @returns La alerta creada/modificada, o `null` si no hubo cambio en alertas.
+   */
   private evaluarAlerta(producto: Producto): AlertaStock | null {
     const alertaActiva = alertas.find(
       (a) => a.producto_id === producto.id && a.estado === EstadoAlerta.ACTIVA
@@ -129,6 +165,10 @@ export class InventarioService {
     return null;
   }
 
+  /**
+   * Obtiene todas las alertas de stock que aún están activas.
+   * @returns Lista de alertas con estado ACTIVA (productos bajo stock mínimo).
+   */
   obtenerAlertas(): AlertaStock[] {
     return alertas.filter((a) => a.estado === EstadoAlerta.ACTIVA);
   }

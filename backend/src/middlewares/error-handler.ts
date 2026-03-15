@@ -6,11 +6,17 @@
 
 import { Request, Response, NextFunction } from 'express';
 
+/** Estructura de error de negocio con código HTTP y mensaje descriptivo. */
 interface AppError {
   status?: number;
   message: string;
 }
 
+/**
+ * Middleware centralizado de manejo de errores.
+ * Captura errores propagados con `next(error)` desde cualquier ruta.
+ * Distingue errores de negocio (con status propio) de errores inesperados (500).
+ */
 export const errorHandler = (
   err: AppError,
   _req: Request,
@@ -31,6 +37,10 @@ export const errorHandler = (
   });
 };
 
+/**
+ * Middleware que captura peticiones a rutas inexistentes y responde con 404.
+ * Debe registrarse después de todas las rutas válidas y antes del errorHandler.
+ */
 export const notFoundHandler = (_req: Request, res: Response): void => {
   res.status(404).json({
     success: false,

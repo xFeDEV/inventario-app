@@ -1,0 +1,23 @@
+// IA-CONSULTA: Configuración óptima de TypeScript para un backend Node.js + Express
+// IA-SUGERENCIA: Strict mode habilitado, target ES2020 para compatibilidad con Node 18+
+// IA-DECISION: strict: true previene errores comunes en tiempo de compilación.
+//   outDir separado para mantener build limpio. esModuleInterop para imports de Express.
+{
+  "compilerOptions": {
+    "target": "ES2020",
+    "module": "commonjs",
+    "lib": ["ES2020"],
+    "outDir": "./dist",
+    "rootDir": "./src",
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true,
+    "resolveJsonModule": true,
+    "declaration": true,
+    "declarationMap": true,
+    "sourceMap": true
+  },
+  "include": ["src/**/*"],
+  "exclude": ["node_modules", "dist"]
+}

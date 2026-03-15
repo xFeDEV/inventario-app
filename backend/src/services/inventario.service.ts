@@ -1,12 +1,20 @@
-// IA-CONSULTA: Dónde ubicar la lógica de negocio para filtrado de productos,
-//   registro de movimientos con actualización de stock, y generación de alertas
-// IA-SUGERENCIA: Capa de servicios separada de controllers para respetar SRP
-// IA-DECISION: El service encapsula TODA la lógica de negocio (cálculos de stock,
-//   validaciones de cantidad, generación de alertas). Los controllers solo orquestan
-//   request/response. Esto facilita testing unitario y migración futura a BD real.
+// IA-CONSULTA: El service anterior usaba "descripcion" (no existe en DDL), no recibía
+//   operador_id, y las alertas se computaban al vuelo sin persistencia en alertas_stock.
+// IA-SUGERENCIA: Refactorizar para usar operador_id, fecha_movimiento, y gestionar
+//   el ciclo de vida de alertas_stock (crear ACTIVA al bajar, marcar RESUELTA al subir).
+// IA-DECISION: Al registrar un movimiento, se evalúa el stock resultante:
+//   - Si stock < stock_minimo y NO hay alerta ACTIVA → se crea una nueva alerta ACTIVA.
+//   - Si stock >= stock_minimo y HAY alerta ACTIVA → se marca como RESUELTA con timestamp.
+//   Esto refleja el comportamiento esperado del DDL con la tabla alertas_stock.
 
-import { productos, movimientos } from '../config/mock-data';
-import { Producto, Movimiento, Alerta, TipoMovimiento } from '../models/interfaces';
+import { productos, movimientos, alertas } from '../config/mock-data';
+import {
+  Producto,
+  MovimientoInventario,
+  AlertaStock,
+  TipoMovimiento,
+  EstadoAlerta,
+} from '../models/interfaces';
 
 export class InventarioService {
   obtenerProductos(categoria?: string, bajoMinimo?: boolean): Producto[] {
@@ -33,8 +41,8 @@ export class InventarioService {
     productoId: number,
     tipo: TipoMovimiento,
     cantidad: number,
-    descripcion: string
-  ): { movimiento: Movimiento; productoActualizado: Producto } {
+    operadorId: number
+  ): { movimiento: MovimientoInventario; productoActualizado: Producto; alerta?: AlertaStock } {
     const producto = productos.find((p) => p.id === productoId);
     if (!producto) {
       throw { status: 404, message: `Producto con id ${productoId} no encontrado` };
@@ -68,30 +76,60 @@ export class InventarioService {
 
     producto.stock_actual = nuevoStock;
 
-    const nuevoMovimiento: Movimiento = {
+    const nuevoMovimiento: MovimientoInventario = {
       id: movimientos.length + 1,
       producto_id: productoId,
       tipo,
       cantidad,
-      fecha: new Date().toISOString(),
-      descripcion,
+      operador_id: operadorId,
+      fecha_movimiento: new Date().toISOString(),
     };
 
     movimientos.push(nuevoMovimiento);
 
-    return { movimiento: nuevoMovimiento, productoActualizado: producto };
+    const alertaResultante = this.evaluarAlerta(producto);
+
+    return {
+      movimiento: nuevoMovimiento,
+      productoActualizado: producto,
+      ...(alertaResultante && { alerta: alertaResultante }),
+    };
   }
 
-  obtenerAlertas(): Alerta[] {
-    return productos
-      .filter((p) => p.stock_actual < p.stock_minimo)
-      .map((p) => ({
-        producto_id: p.id,
-        sku: p.sku,
-        nombre: p.nombre,
-        stock_actual: p.stock_actual,
-        stock_minimo: p.stock_minimo,
-        deficit: p.stock_minimo - p.stock_actual,
-      }));
+  // IA-CONSULTA: Cómo gestionar el ciclo ACTIVA → RESUELTA de alertas_stock
+  // IA-SUGERENCIA: Método privado que se ejecuta tras cada movimiento
+  // IA-DECISION: Evaluar post-movimiento garantiza consistencia: cada cambio de stock
+  //   se refleja inmediatamente en alertas_stock, simulando un trigger de BD.
+  private evaluarAlerta(producto: Producto): AlertaStock | null {
+    const alertaActiva = alertas.find(
+      (a) => a.producto_id === producto.id && a.estado === EstadoAlerta.ACTIVA
+    );
+
+    if (producto.stock_actual < producto.stock_minimo) {
+      if (!alertaActiva) {
+        const nuevaAlerta: AlertaStock = {
+          id: alertas.length + 1,
+          producto_id: producto.id,
+          estado: EstadoAlerta.ACTIVA,
+          creado_en: new Date().toISOString(),
+          resuelto_en: null,
+        };
+        alertas.push(nuevaAlerta);
+        return nuevaAlerta;
+      }
+      return alertaActiva;
+    }
+
+    if (alertaActiva && producto.stock_actual >= producto.stock_minimo) {
+      alertaActiva.estado = EstadoAlerta.RESUELTA;
+      alertaActiva.resuelto_en = new Date().toISOString();
+      return alertaActiva;
+    }
+
+    return null;
+  }
+
+  obtenerAlertas(): AlertaStock[] {
+    return alertas.filter((a) => a.estado === EstadoAlerta.ACTIVA);
   }
 }

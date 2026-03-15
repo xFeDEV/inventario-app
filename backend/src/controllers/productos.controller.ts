@@ -1,7 +1,10 @@
-// IA-CONSULTA: Cómo estructurar los controllers para productos y movimientos
-// IA-SUGERENCIA: Controllers delgados que delegan al service y manejan HTTP
-// IA-DECISION: Cada controller recibe Request/Response, parsea parámetros, llama al service
-//   y devuelve la respuesta HTTP. Los errores se propagan al middleware centralizado via next().
+// IA-CONSULTA: El controller anterior pedía "descripcion" en el body del POST,
+//   campo que no existe en la tabla movimientos_inventario del DDL.
+// IA-SUGERENCIA: Reemplazar "descripcion" por "operador_id" como campo requerido,
+//   alineando la validación del body con las columnas NOT NULL del DDL.
+// IA-DECISION: El controller valida que el body contenga tipo, cantidad y operador_id.
+//   operador_id simula la FK a una tabla de operadores/usuarios del sistema.
+//   La respuesta ahora incluye la alerta generada/resuelta si aplica.
 
 import { Request, Response, NextFunction } from 'express';
 import { InventarioService } from '../services/inventario.service';
@@ -41,12 +44,12 @@ export const postMovimiento = (req: Request, res: Response, next: NextFunction):
       return;
     }
 
-    const { tipo, cantidad, descripcion } = req.body;
+    const { tipo, cantidad, operador_id } = req.body;
 
-    if (!tipo || cantidad === undefined || !descripcion) {
+    if (!tipo || cantidad === undefined || !operador_id) {
       res.status(400).json({
         success: false,
-        message: 'Campos requeridos: tipo (ENTRADA|SALIDA|AJUSTE), cantidad, descripcion',
+        message: 'Campos requeridos: tipo (ENTRADA|SALIDA|AJUSTE), cantidad, operador_id',
       });
       return;
     }
@@ -59,7 +62,7 @@ export const postMovimiento = (req: Request, res: Response, next: NextFunction):
       return;
     }
 
-    const resultado = service.registrarMovimiento(productoId, tipo, cantidad, descripcion);
+    const resultado = service.registrarMovimiento(productoId, tipo, cantidad, operador_id);
 
     res.status(201).json({
       success: true,
